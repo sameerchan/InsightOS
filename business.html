@@ -1,0 +1,134 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Signal — Business intelligence</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f2;color:#202925;font:15px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#123e35;color:white;padding:18px 5%}header strong{font-size:23px;letter-spacing:-1px}header span{color:#b6d2c9}main{max-width:1300px;margin:36px auto;padding:0 4%}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dadfd9;background:white;padding:9px 13px;border-radius:8px;max-width:100%}button{cursor:pointer;font-weight:550;font-size:14px}button:hover{border-color:#15876d;background:#e2f5eb;color:#154d40}.primary{background:#c6f488;color:#153c32;border:0}.push{margin-left:auto}h1,h2,h3,p{margin:0 0 12px}h1{font:normal clamp(32px,4vw,50px) Georgia;letter-spacing:-1.6px}h2{font-size:22px;letter-spacing:-.6px}small,.muted,label{color:#60716a;font-size:13px}header small{color:#cde6d8}.grid{display:grid;grid-template-columns:36% 1fr;gap:22px;margin-top:22px}article,dialog,.panel{background:white;border:1px solid #dee3dc;border-radius:17px;padding:24px;min-width:0}aside button{display:block;width:100%;text-align:left;padding:16px;margin-bottom:8px;border-radius:12px}button.active{border-color:#23755e;background:#e5f2e9}i{display:block;background:#3b9478;height:5px;border-radius:5px;margin:12px 0 6px}.tag{color:#205e4c;background:#edf4ef;font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px}.feedback{border-top:1px solid #e4e8e3;padding:16px 0;overflow-wrap:anywhere}.feedback select{padding:5px;font-size:12px}nav{margin:24px 0 12px}dialog{width:600px;color:inherit}dialog::backdrop{background:#10292188}textarea{width:100%;resize:vertical}pre{white-space:pre-wrap}label select,label input{display:block;margin-top:4px}#stats{margin:12px 0}#stats b{color:#185842}#err{color:#a13c27}button:disabled{opacity:.55} @media(max-width:760px){.grid{display:block}aside{max-height:290px;overflow:auto;margin-bottom:16px}article{padding:16px}header span{display:none}}
+</style>
+<style>
+body{background:#f5f6f2;font-family:"Segoe UI",system-ui,sans-serif}header{padding:17px max(4%,calc((100% - 1190px)/2));background:#103d34}main{margin-top:24px}h1{font:normal clamp(30px,3.4vw,48px)/1.15 Georgia;margin:14px 0 8px}h2{line-height:1.15}aside button{padding:15px 17px}aside button.active{box-shadow:inset 3px 0 #23755e}.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:14px 0}.fields input,.fields select,form input{width:100%}.callout{background:#edf4eb;border-radius:10px;padding:14px;margin:15px 0;font-size:14px}.row small{overflow-wrap:anywhere}.sub{font-size:12px;letter-spacing:1.4px;font-weight:700;color:#4b7061}dialog{width:min(640px,95vw)}.ghost{background:none;color:#fff;border-color:#ffffff66}.tag{overflow-wrap:anywhere}.feedback p{font-size:16px}.muted{line-height:1.6}#goal{overflow-wrap:anywhere}#history article{margin:10px 0;padding:16px;overflow-wrap:anywhere}#history pre{font:14px/1.6 system-ui}.panel{margin-top:16px;padding:18px}summary{cursor:pointer;font-weight:600}label{font-weight:500}#detail h2{overflow-wrap:anywhere}button:focus-visible{outline:3px solid #4e9d7e} @media(max-width:650px){.fields{grid-template-columns:1fr}header{gap:6px}header button{font-size:12px;padding:8px}.push{margin-left:0}header strong{margin-right:auto}.grid{margin-top:12px}}
+</style>
+<header><strong>▥ &nbsp;Signal</strong><span> / &nbsp; Business intelligence</span><button class="push ghost" onclick="showLog()">Decision log <b id=count>0</b></button><button class=primary onclick="openImport()">＋ Add evidence</button></header>
+<main>
+<div class=row><small id=origin></small><select class=push aria-label="Example workspaces" id=preset onchange="chooseDemo(this)"><option value="">Try an example…</option><option value=0>Local service</option><option value=1>Online store</option><option value=2>Subscription software</option></select><button onclick="configure()">Edit business</button><button onclick="backup()">Save workspace</button></div>
+<h1 id=goal></h1><div id=subtitle class=muted></div>
+<div id=stats></div><div class=row><input type=search id=search placeholder="Search evidence…" oninput="page=0;render()"><select aria-label="Source" id=source onchange="page=0;render()"></select><select id=sort aria-label="Sort" onchange="render()"><option>Highest priority</option><option>Most evidence</option></select><button class=push onclick="add()">＋ New theme</button><button onclick="train()">Reclassify</button></div>
+<div class=grid><aside id=list></aside><article id=detail></article></div>
+<details class=panel><summary>How does Signal compare opportunities?</summary><p>Start with a business, customer segment and measurable objective. Add observations from customer conversations, competitors, your operations or the wider market. The app processes data in this tab. Save a workspace file to keep changes.</p><p>A local Naive Bayes classifier uses English starter vocabulary. Define themes in your own words, correct individual assignments and choose Reclassify to train on corrections. Ambiguous and unfamiliar reports may require manual review. The model does not verify claims or detect sentiment.</p><p>Priority = distinct observations × estimated impact × confidence ÷ effort in person-days. This is a discussion aid. One source can dominate the count. Filters affect the score and brief. Counts do not measure affected customers or revenue. Confidence and impact are manual assumptions. Check contradictory evidence before testing.</p></details></main>
+<dialog id=setup><form id=profileForm><h2>Business context</h2><p class=muted>Use your own terms for the offer, customer, outcome and unit of comparison.</p><div class=fields id=fields></div><div class=row><button type=button onclick="by('setup').close()">Cancel</button><button class="primary push">Apply context</button></div></form></dialog>
+<dialog id=upload><h2>Add evidence</h2><p>Import a CSV with <b>text</b> and optional <b>kind, source, subject, date, url</b>. Use customer, competitor, internal or market for kind. Use subject for the business or offer observed.</p>
+<p><button onclick="template()">Download sample CSV</button></p>
+<input type=file accept=".csv,.json,.txt" id=file><p class=muted>Saved business JSON files restore the whole workspace. Or paste one observation per line below. A selected file takes priority.</p>
+<textarea rows=4 id=paste placeholder="Paste observations"></textarea><div class=fields><label>Default evidence type<select id=kind><option>customer</option><option>competitor</option><option>internal</option><option>market</option></select></label><label>Import mode<select id=mode><option value=new>Start new business</option><option value=append>Add to current workspace</option></select></label></div><p id=err></p><div class=row><button onclick="by('upload').close()">Cancel</button><button class="primary push" onclick="readData()">Import & analyze</button></div></dialog>
+<dialog id=brief><h2>Decision brief</h2><p class=muted>Edit the draft, record a decision and return to the log to capture results.</p><textarea id=draft rows=13></textarea><div class=fields><label>Decision<select id=status><option>Investigate</option><option>Test</option><option>Hold</option><option>Adopt</option><option>Stop</option></select></label><label>Owner and review date<input id=owner></label></div><label>Result or next action<textarea id=result rows=2></textarea></label><div class=row><button onclick="by('brief').close()">Cancel</button><button onclick="downloadBrief()">Download</button><button class="primary push" onclick="record()">Save to log</button></div></dialog>
+<dialog id=log><div class=row><h2>Decision log</h2><button class=push onclick="by('log').close()">Close</button></div><div id=history></div></dialog>
+<script>
+const by=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const seeds=[
+['Pricing & value','price prices pricing cost fee fees charges expensive discount cheaper quote refund value surcharge subscription affordable hidden'],
+['Availability & speed','wait waiting delayed delay slow late booking appointment slots availability available hours queue delivery stock turnaround'],
+['Quality & reliability','quality damaged broken defect error inconsistent reliability poor crashes failed inaccurate unreliable defective'],
+['Experience & support','support staff service response help rude reply helpful contact communication confusing'],
+['Offer & fit','feature features missing variety range size options choice integration selection bundle need'],
+['Buying & access','checkout payment login sign signup sign-up access password onboarding purchase registration cancellation form cart'],
+['Needs review','']]
+const labels=['Business','Customer segment','Business objective','Primary metric','Compare offers per…','Guardrail metric']
+const examples=[
+[['Juniper Salon','Weekend visitors','Increase completed bookings','Bookings per 100 inquiries','45-minute haircut','Overtime hours'],[
+['customer','Phone notes','Juniper','No Saturday booking slots available.'],['customer','Reviews','Juniper','I had to wait two weeks for an appointment.'],['competitor','Booking page','Maple Studio','Evening slots available on Saturdays.'],['internal','Booking log','Juniper','Weekend appointment wait exceeds a week.'],['market','Community board','District','Requests for later opening hours.'],['customer','Email','Juniper','The booking fee was confusing.'],['customer','Survey','Juniper','Staff were helpful.']]],
+[['Field Supply','First-time online shoppers','Reduce abandoned carts','Orders per 100 checkout starts','Delivered basket of two items','Gross margin per order'],[
+['customer','Survey','Field','The final price includes a hidden fee.'],['customer','Reviews','Field','The shipping charge is expensive.'],['competitor','Storefront','Birch','Single price includes shipping fees.'],['internal','Cart report','Field','Exits rise on the shipping fee step.'],['market','Forum','Shoppers','Buyers compare total cost across stores.'],['customer','Returns','Field','The box was damaged.'],['customer','Reviews','Field','I need another size.']]],
+[['Orbit CRM','Small sales teams','Improve trial activation','Teams importing contacts in 24 hours (%)','Five active seats per month','Support tickets per trial'],[
+['customer','Interview','Orbit','The onboarding form blocks my first import.'],['competitor','Trial flow','Atlas','Onboarding starts before account registration.'],['internal','Funnel','Orbit','Signup form has the largest drop in the funnel.'],['customer','Chat','Orbit','Login failed after registration.'],['market','Forum','Sales teams','Looking for onboarding without payment details.'],['customer','Survey','Orbit','Missing spreadsheet integration.'],['customer','Chat','Orbit','Support reply was helpful.']]]]
+const kinds=['customer','competitor','internal','market']
+let profile=[],decisions=[],editing=-1,demo=false
+function demoRows(i){return examples[i][1].map(([kind,source,subject,text])=>({kind,source,subject,text,date:'',url:''}))}
+function useDemo(i){profile=examples[i][0].slice();demo=true;decisions=[];start(demoRows(i),'Synthetic example')}
+function chooseDemo(el){if(el.value!==''&&confirm('Replace this workspace? Save any work you need first.'))useDemo(+el.value);el.value=''}
+function configure(){
+by('fields').innerHTML=labels.map((l,i)=>'<label>'+l+'<input required pattern=".*\\S.*" id="ctx'+i+'" value="'+esc(profile[i])+'"></label>').join('')
+by('setup').showModal()}
+by('profileForm').onsubmit=e=>{e.preventDefault();profile=labels.map((_,i)=>by('ctx'+i).value.trim());by('setup').close();render()}
+function merge(input,old=[]){
+let seen=new Set();let all=[]
+for(let r of [...old,...input]){let k=JSON.stringify([r.kind,r.subject||'',r.date||'',r.text.trim().toLowerCase().replace(/\s+/g,' ')]);if(!seen.has(k)){seen.add(k);all.push({...r,id:all.length+1})}}
+dupes+=old.length+input.length-all.length;rows=all}
+function start(data,name){dupes=0;merge(data);originName=name;themes=seeds.map(([name,seed])=>({name,seed,impact:1,confidence:.5,effort:1}));reset();train()}
+function mix(){return kinds.map(k=>[k,visible.filter(r=>r.kind===k).length]).filter(x=>x[1]).map(([k,n])=>n+' '+k).join(' · ')}
+function advice(){
+let has=k=>visible.some(r=>r.kind===k)
+if(selected===6)return 'Classify these observations before proposing a change.'
+if(!has('customer'))return 'Ask customers in this segment whether the observation affects their decisions.'
+if(!has('internal'))return 'Check the current '+profile[3]+' before estimating impact.'
+if(!has('competitor'))return 'Validate the customer problem internally. There is no competitor comparison in this view.'
+return 'Compare the evidence per '+profile[4]+'. Check for disagreement between sources before choosing a test.'}
+function evidence(r){return [r.kind,r.subject,r.source,r.date].filter(Boolean).join(' · ')}
+function link(r){return /^https?:\/\/[^\s]+$/i.test(r.url)?' <a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">Source ↗</a>':''}
+let themes,rows,originName,dupes,selected,page,visible
+const tokens=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(w=>w.length>1&&!('the and my is to for with can it in on of this that was are have when do me at an how'.split(' ').includes(w)))||[]
+function reset(){selected=-1;page=0;by('search').value='';by('source').innerHTML='<option value="">All sources</option>'+[...new Set(rows.map(r=>r.source))].map(s=>'<option>'+esc(s)+'</option>').join('')}
+function train(){
+let counts=themes.map(()=>new Map()),v=new Set(),total=themes.map(()=>0)
+function learn(i,s){for(let w of tokens(s)){counts[i].set(w,(counts[i].get(w)||0)+1);total[i]++;v.add(w)}}
+themes.forEach((t,i)=>learn(i,t.seed));rows.filter(r=>r.pin&&r.group!==6).forEach(r=>learn(r.group,r.text))
+for(let r of rows)if(!r.pin){let words=tokens(r.text).filter(w=>v.has(w));let scores=counts.map((c,i)=>({i,s:words.reduce((a,w)=>a+Math.log((1+(c.get(w)||0))/(total[i]+v.size)),0),hit:words.some(w=>c.has(w))})).filter(x=>x.hit).sort((a,b)=>b.s-a.s);r.group=!scores.length||scores[0].s===scores[1]?.s?6:scores[0].i}
+render()}
+function add(){let name=prompt('Theme name');if(!name?.trim())return;let seed=prompt('Example words or phrases',name);if(!seed)return;themes.push({name,seed,impact:1,confidence:.5,effort:1});train()}
+const score=(t,n)=>n*t.impact*t.confidence/t.effort
+function render(){
+let q=by('search').value.toLowerCase(),src=by('source').value
+let filtered=rows.filter(r=>(!src||src===r.source)&&r.text.toLowerCase().includes(q))
+let groups=themes.map((t,i)=>({t,i,a:filtered.filter(r=>r.group===i)})).filter(g=>g.a.length)
+groups.sort((x,y)=>x.i===6?1:y.i===6?-1:by('sort').selectedIndex?y.a.length-x.a.length:score(y.t,y.a.length)-score(x.t,x.a.length))
+by('origin').textContent=originName+' · '+profile[0];by('goal').textContent=profile[2];by('subtitle').textContent=[profile[1],'Measure: '+profile[3],'Compare per '+profile[4],'Protect: '+profile[5]].join('   /   ');by('count').textContent=decisions.length
+by('stats').innerHTML='<b>'+filtered.length+'</b> of '+rows.length+' reports · <b>'+groups.length+'</b> groups · '+dupes+' duplicates removed · '+filtered.filter(r=>r.group===6).length+' need review'
+if(!groups.some(g=>g.i===selected)){selected=groups[0]?.i;page=0}
+by('list').innerHTML=groups.map(({t,i,a})=>'<button class="'+(i===selected?'active':'')+'" onclick="selected='+i+';page=0;render()">'+esc(t.name)+'<i style="width:'+100*a.length/Math.max(...groups.map(g=>g.a.length))+'%"></i><small>'+a.length+' reports · priority '+score(t,a.length).toFixed(2)+'</small></button>').join('')
+if(!groups.length){by('detail').textContent='No matching evidence. Try another search or source.';return}
+visible=groups.find(g=>g.i===selected).a
+let t=themes[selected];page=Math.min(page,Math.floor((visible.length-1)/10))
+function pick(key,title,values){return '<label>'+title+'<select onchange="themes[selected].'+key+'=Number(this.value);render()">'+values.map(v=>'<option '+(v===t[key]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'}
+by('detail').innerHTML='<div class=row><h2>'+esc(t.name)+'</h2><button class="primary push" onclick="briefing()">Draft brief ↗</button></div><div class=row>'+pick('impact','Impact',[.25,.5,1,2,3])+pick('confidence','Confidence',[.25,.5,.8,1])+pick('effort','Person-days',[.25,.5,1,2,3,4,6,12])+'<b class=push>'+score(t,visible.length).toFixed(2)+' priority</b></div><div class=callout><b>'+mix()+'</b><br>'+esc(advice())+'</div><nav><b>Evidence · '+visible.length+'</b><small>Change a theme to pin your correction</small></nav>'+visible.slice(page*10,page*10+10).map(r=>'<div class=feedback><p>'+esc(r.text)+'</p><div class=row><span class=tag>'+esc(evidence(r))+'</span>'+link(r)+'<small>#'+r.id+(r.pin?' · Pinned':'')+'</small><select aria-label="Theme for report '+r.id+'" class=push onchange="move('+r.id+',+this.value)">'+themes.map((u,i)=>'<option value="'+i+'" '+(r.group===i?'selected':'')+'>'+esc(u.name)+'</option>').join('')+'</select></div></div>').join('')+(visible.length>10?'<button onclick="page--;render()" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' <button onclick="page++;render()" '+((page+1)*10>=visible.length?'disabled':'')+'>Next</button>':'')
+}
+function move(id,g){Object.assign(rows[id-1],{group:g,pin:true});render()}
+function briefing(){
+let t=themes[selected],n=visible.length
+let ideas=['Show the full cost earlier and compare with the current presentation.','Pilot a shorter wait or a clearer time commitment in one channel.','Test one quality check at the most common failure point.','Test a clearer handoff or response promise.','Validate the missing capability with a small offer or prototype.','Remove one unnecessary step and measure completion.']
+let evidenceRows=kinds.flatMap(k=>visible.filter(r=>r.kind===k).slice(0,3))
+let suggestion=visible.some(r=>r.kind==='customer')&&visible.some(r=>r.kind==='internal')?ideas[selected]:null
+openDecision(-1,{draft:['# '+profile[0]+' / '+t.name,originName+' · '+profile[1]+' · '+profile[2],'Comparison unit: '+profile[4],'## Evidence · '+n+' records · '+mix(),'Filter: '+(by('source').value||'All sources')+' / '+(by('search').value||'All text'),'Sample of up to three observations per type:',...evidenceRows.map(r=>'- #'+r.id+' ['+evidence(r)+'] '+r.text+' '+(r.url||'')),'## Assessment',advice(),'Priority estimate: '+n+' × '+t.impact+' × '+t.confidence+' / '+t.effort+' person-days = '+score(t,n).toFixed(2),'## Hypothesis to review',suggestion||'Gather more evidence and document the affected customer task before acting.','Primary metric: '+profile[3],'Guardrail: '+profile[5],'Baseline and target: ____','Comparison group or period: ____','What would change our decision? ____'].join('\n\n')})}
+function openDecision(i,d){editing=i;for(let key of ['owner','draft','result','status'])by(key).value=d[key]||(key==='status'?'Investigate':'');by('brief').showModal()}
+function current(){return Object.fromEntries(['owner','draft','result','status'].map(k=>[k,by(k).value]))}
+function downloadBrief(){let d=current();save('signal-brief.md',[d.draft,d.status,d.owner,d.result].join('\n\n'))}
+function record(){let d=current();if(editing<0)decisions.push(d);else decisions[editing]=d;by('brief').close();render();showLog()}
+function showLog(){by('history').innerHTML=decisions.map((d,i)=>'<article><span class=tag>'+esc(d.status)+'</span> '+esc(d.owner)+'<pre>'+esc(d.draft.split('\n')[0]+'\n'+d.result)+'</pre><button onclick="by(\'log\').close();openDecision('+i+',decisions['+i+'])">Review / update</button></article>').join('')||'<p>Choose a theme and draft a brief to track your first decision.</p>';by('log').showModal()}
+function openImport(){by('mode').value=demo?'new':'append';by('upload').showModal()}
+function template(){save('example.csv',['text,kind,source,subject,date,url',...demoRows(1).map(r=>[r.text,r.kind,r.source,r.subject,'',''].map(s=>'"'+s.replaceAll('"','""')+'"').join(','))].join('\n'))}
+function save(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function backup(){save('signal.json',JSON.stringify({version:2,profile,decisions,demo,themes,rows,originName,dupes}))}
+function csv(s){
+let out=[],r=[],f='',quoted=false
+for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){f+=c;i++}else quoted=!quoted}else if(!quoted&&(c===','||c==='\n')){r.push(f.trim());f='';if(c==='\n'){out.push(r);r=[]}}else f+=c}
+if(quoted)throw Error('Unclosed CSV quote')
+r.push(f.trim());out.push(r)
+let h=out.shift().map(x=>x.toLowerCase()),a=h.indexOf('text'),b=h.indexOf('source')
+if(a<0)throw Error('CSV needs a text column')
+return out.filter(r=>r[a]).map(r=>{let get=k=>r[h.indexOf(k)]||'';return {text:r[a],source:r[b]||'CSV',kind:get('kind').toLowerCase()||by('kind').value,subject:get('subject'),date:get('date'),url:get('url')}})}
+function valid(r){return ['text','source','subject','date','url'].every(k=>typeof r[k]==='string')&&kinds.includes(r.kind)}
+function restore(w){
+if(w.version!==2||!Array.isArray(w.profile)||w.profile.length!==6||!w.profile.every(s=>typeof s==='string')||!Array.isArray(w.decisions)||!w.decisions.every(d=>['draft','status','owner','result'].every(k=>typeof d[k]==='string'))||
+!Array.isArray(w.themes)||w.themes.length<7||!w.themes.every(t=>typeof t.name==='string'&&typeof t.seed==='string'&&[t.impact,t.confidence,t.effort].every(x=>Number.isFinite(x)&&x>0))||!Array.isArray(w.rows)||!w.rows.length||!w.rows.every(r=>valid(r)&&Number.isInteger(r.group)&&w.themes[r.group]))throw Error('Invalid business workspace')
+profile=w.profile;decisions=w.decisions;demo=!!w.demo;themes=w.themes;rows=w.rows.map((r,i)=>({...r,id:i+1}));originName=String(w.originName);dupes=Number(w.dupes)||0;reset();render()}
+async function readData(){try{
+let file=by('file').files[0],s=file?await file.text():by('paste').value
+let json=file&&/\.json$/i.test(file.name),fresh=by('mode').value==='new'
+if((fresh||json)&&!confirm('Replace all current evidence and decisions? Save the workspace first if you need a copy.'))return
+if(json)restore(JSON.parse(s))
+else{
+let data=file&&/\.csv$/i.test(file.name)?csv(s):s.split(/\r?\n/).filter(x=>x.trim()).map(text=>({text,source:'Notes',kind:by('kind').value,subject:'',date:'',url:''}))
+if(!data.length)throw Error('Add evidence first')
+if(!data.every(valid))throw Error('Use customer, competitor, internal or market for kind.')
+if(fresh){profile=['My business','All customers','What should we improve?','Conversion rate','One purchase','Margin'];demo=false;decisions=[];start(data,'Imported evidence')}
+else{if(demo)throw Error('Choose Start new business to keep real data separate from examples.');merge(data,rows);reset();train()}}
+by('upload').close();by('file').value=by('paste').value=by('err').textContent=''
+if(!json&&fresh)configure()
+}catch(e){by('err').textContent=e.message}}
+useDemo(0)
+</script></html>

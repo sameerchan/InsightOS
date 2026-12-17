@@ -1,0 +1,9 @@
+.env
+.env.*
+node_modules/
+signal*.json
+*.csv
+brief.md
+signal-brief.md
+Thumbs.db
+.DS_Store

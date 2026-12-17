@@ -1,0 +1,90 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Signal — Product discovery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f2;color:#202925;font:15px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#123e35;color:white;padding:18px 5%}header strong{font-size:23px;letter-spacing:-1px}header span{color:#b6d2c9}main{max-width:1300px;margin:36px auto;padding:0 4%}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dadfd9;background:white;padding:9px 13px;border-radius:8px;max-width:100%}button{cursor:pointer;font-weight:550;font-size:14px}button:hover{border-color:#15876d;background:#e2f5eb;color:#154d40}.primary{background:#c6f488;color:#153c32;border:0}.push{margin-left:auto}h1,h2,h3,p{margin:0 0 12px}h1{font:normal clamp(32px,4vw,50px) Georgia;letter-spacing:-1.6px}h2{font-size:22px;letter-spacing:-.6px}small,.muted,label{color:#60716a;font-size:13px}header small{color:#cde6d8}.grid{display:grid;grid-template-columns:36% 1fr;gap:22px;margin-top:22px}article,dialog,.panel{background:white;border:1px solid #dee3dc;border-radius:17px;padding:24px;min-width:0}aside button{display:block;width:100%;text-align:left;padding:16px;margin-bottom:8px;border-radius:12px}button.active{border-color:#23755e;background:#e5f2e9}i{display:block;background:#3b9478;height:5px;border-radius:5px;margin:12px 0 6px}.tag{color:#205e4c;background:#edf4ef;font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px}.feedback{border-top:1px solid #e4e8e3;padding:16px 0;overflow-wrap:anywhere}.feedback select{padding:5px;font-size:12px}nav{margin:24px 0 12px}dialog{width:600px;color:inherit}dialog::backdrop{background:#10292188}textarea{width:100%;resize:vertical}pre{white-space:pre-wrap}label select,label input{display:block;margin-top:4px}#stats{margin:12px 0}#stats b{color:#185842}#err{color:#a13c27}button:disabled{opacity:.55} @media(max-width:760px){.grid{display:block}aside{max-height:290px;overflow:auto;margin-bottom:16px}article{padding:16px}header span{display:none}}
+</style>
+<header><strong>▥ &nbsp;Signal</strong><span> / &nbsp; Product discovery</span><button class="push primary" onclick="by('upload').showModal()">＋ Import feedback</button></header>
+<main><div class=row><small id=origin></small><button class=push onclick="backup()">Save workspace</button><button onclick="if(confirm('Replace this workspace with the demo?'))start(sample,'Synthetic demo · AI photo editor')">Reset demo</button></div>
+<h1>What should we fix next?</h1>
+<div id=stats></div><div class=row><input type=search id=search placeholder="Search feedback…" oninput="render()"><select aria-label="Source" id=source onchange="render()"></select><select id=sort aria-label="Sort" onchange="render()"><option>Highest RICE</option><option>Most feedback</option></select><button class=push onclick="add()">＋ New theme</button><button onclick="train()">Reclassify</button></div>
+<div class=grid><aside id=list></aside><article id=detail></article></div>
+<details class=panel style="margin-top:22px"><summary>How classification and scoring work</summary><p>Signal runs a multinomial Naive Bayes text classifier in your browser. Six starter themes use short seed phrases. Move reports to correct predictions, then choose Reclassify to learn from those corrections. Manually assigned reports stay pinned. Unseen words or tied predictions go to Needs review. Inspect the evidence before acting. The model has no validated accuracy estimate.</p><p>RICE = distinct reports × impact × confidence ÷ person-months. Report count is a proxy for reach, not unique customers. Defaults are assumptions. Filters change the counts and brief. Exact repeats ignoring case and whitespace count once. Save workspace downloads a JSON snapshot you can import later. Unsaved changes last only in this tab.</p></details></main>
+<dialog id=upload><h2>Import feedback</h2><p>Choose a CSV with a <b>text</b> column and optional <b>source</b>, a saved JSON workspace, or paste one comment per line. Import replaces the current workspace.</p><input type=file accept=".csv,.json,.txt" id=file><p></p><textarea rows=6 id=paste placeholder="Paste comments here"></textarea><p id=err></p><div class=row><button onclick="by('upload').close()">Cancel</button><button class="primary push" onclick="readData()">Import & analyze</button></div></dialog>
+<dialog id=brief><h2>Product brief</h2><textarea id=draft rows=17></textarea><button onclick="by('brief').close()">Close</button> <button class=primary onclick="save('brief.md',by('draft').value)">Download Markdown</button></dialog>
+<script>
+const by=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const seeds=[
+['Identity & likeness','face facial looks resemblance eyes skin identity similar different artificial distorted realistic'],
+['Generation speed','slow minutes waiting render stuck loading queue timeout generation forever'],
+['Billing & credits','charge charged payment credit credits subscription refund billing money price paid cancel'],
+['Export quality','download blurry resolution pixelated export quality watermark png jpeg hd'],
+['Editing controls','edit background remove brush mask crop change replace adjust undo'],
+['Access & login','login password sign account access verification email reset code authentication'],
+['Needs review','']]
+const sample=[
+'My face looks different in every headshot.','It changed my eyes and skin tone.','The facial features look artificial.','Please keep my identity consistent across poses.','The face is distorted when I smile.','My eyes look completely different.',
+'The queue has been stuck for 20 minutes.','Still waiting after half an hour.','Generation takes forever on mobile.','Render is too slow.','Loading screen never finishes.',
+'Charged twice for a single pack.','I lost credits on a failed job.','How do I cancel my subscription?','Payment went through but credits are missing.',
+'Download is blurry even at HD.','Please add PNG export.','Higher resolution would help.',
+'I need a brush to remove objects.','Can I replace the background?',
+'Password reset email never arrives.','Login code expired immediately.','Would love a team gallery.'
+].map((text,i)=>({text,source:['App reviews','Support','Interviews'][i%3]}))
+let themes,rows,originName,dupes,selected,page,visible
+const tokens=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(w=>w.length>1&&!('the and my is to for with can it in on of this that was are have when do me at an how'.split(' ').includes(w)))||[]
+function start(data,name){
+let seen=new Set();rows=[]
+for(let r of data){let k=r.text.trim().toLowerCase().replace(/\s+/g,' ');if(k&&!seen.has(k)){seen.add(k);rows.push({...r,id:rows.length+1})}}
+dupes=data.length-rows.length;originName=name;themes=seeds.map(([name,seed])=>({name,seed,impact:1,confidence:.5,effort:1}));reset();train()}
+function reset(){selected=-1;page=0;by('search').value='';by('source').innerHTML='<option value="">All sources</option>'+[...new Set(rows.map(r=>r.source))].map(s=>'<option>'+esc(s)+'</option>').join('')}
+function train(){
+let counts=themes.map(()=>new Map()),v=new Set(),total=themes.map(()=>0)
+function learn(i,s){for(let w of tokens(s)){counts[i].set(w,(counts[i].get(w)||0)+1);total[i]++;v.add(w)}}
+themes.forEach((t,i)=>learn(i,t.seed));rows.filter(r=>r.pin&&r.group!==6).forEach(r=>learn(r.group,r.text))
+for(let r of rows)if(!r.pin){let words=tokens(r.text).filter(w=>v.has(w));let scores=counts.map((c,i)=>({i,s:words.reduce((a,w)=>a+Math.log((1+(c.get(w)||0))/(total[i]+v.size)),0),hit:words.some(w=>c.has(w))})).filter(x=>x.hit).sort((a,b)=>b.s-a.s);r.group=!scores.length||scores[0].s===scores[1]?.s?6:scores[0].i}
+render()}
+function add(){let name=prompt('Theme name');if(!name?.trim())return;let seed=prompt('Example words or phrases',name);if(!seed)return;themes.push({name,seed,impact:1,confidence:.5,effort:1});train()}
+const score=(t,n)=>n*t.impact*t.confidence/t.effort
+function render(){
+let q=by('search').value.toLowerCase(),src=by('source').value
+let filtered=rows.filter(r=>(!src||src===r.source)&&r.text.toLowerCase().includes(q))
+let groups=themes.map((t,i)=>({t,i,a:filtered.filter(r=>r.group===i)})).filter(g=>g.a.length)
+groups.sort((x,y)=>by('sort').selectedIndex?y.a.length-x.a.length:score(y.t,y.a.length)-score(x.t,x.a.length))
+by('origin').textContent=originName
+by('stats').innerHTML='<b>'+filtered.length+'</b> of '+rows.length+' reports · <b>'+groups.length+'</b> groups · '+dupes+' duplicates removed · '+filtered.filter(r=>r.group===6).length+' need review'
+if(!groups.some(g=>g.i===selected)){selected=groups[0]?.i;page=0}
+by('list').innerHTML=groups.map(({t,i,a})=>'<button class="'+(i===selected?'active':'')+'" onclick="selected='+i+';page=0;render()">'+esc(t.name)+'<i style="width:'+100*a.length/Math.max(...groups.map(g=>g.a.length))+'%"></i><small>'+a.length+' reports · RICE '+score(t,a.length).toFixed(2)+'</small></button>').join('')
+if(!groups.length){by('detail').textContent='No matching feedback. Try another search or source.';return}
+visible=groups.find(g=>g.i===selected).a
+let t=themes[selected];page=Math.min(page,Math.floor((visible.length-1)/10))
+function pick(key,title,values){return '<label>'+title+'<select onchange="themes[selected].'+key+'=Number(this.value);render()">'+values.map(v=>'<option '+(v===t[key]?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'}
+by('detail').innerHTML='<div class=row><h2>'+esc(t.name)+'</h2><button class="primary push" onclick="briefing()">Draft brief ↗</button></div><div class=row>'+pick('impact','Impact',[.25,.5,1,2,3])+pick('confidence','Confidence',[.25,.5,.8,1])+pick('effort','Person-months',[.25,.5,1,2,3,4,6,12])+'<b class=push>'+score(t,visible.length).toFixed(2)+' RICE</b></div><nav><b>Evidence · '+visible.length+'</b><small>Change a theme to pin your correction</small></nav>'+visible.slice(page*10,page*10+10).map(r=>'<div class=feedback><p>'+esc(r.text)+'</p><div class=row><span class=tag>'+esc(r.source)+'</span><small>#'+r.id+(r.pin?' · Pinned':'')+'</small><select aria-label="Theme for report '+r.id+'" class=push onchange="move('+r.id+',+this.value)">'+themes.map((u,i)=>'<option value="'+i+'" '+(r.group===i?'selected':'')+'>'+esc(u.name)+'</option>').join('')+'</select></div></div>').join('')+(visible.length>10?'<button onclick="page--;render()" '+(!page?'disabled':'')+'>Previous</button> '+(page+1)+' <button onclick="page++;render()" '+((page+1)*10>=visible.length?'disabled':'')+'>Next</button>':'')
+}
+function move(id,g){Object.assign(rows[id-1],{group:g,pin:true});render()}
+function briefing(){
+let t=themes[selected],n=visible.length
+let ideas=['Test a likeness preview before generating a full set.','Show queue progress and estimated wait time.','Show a transaction history with failed-job credit reversals.','Preview resolution and file format before downloading.','Prototype a reversible editing toolbar.','Test a code resend and recovery flow.']
+let metrics=['Share of previews accepted','Completion rate per submitted job','Credit disputes per 100 jobs','Successful downloads per export attempt','Edit tasks completed without help','Successful sign-ins per attempt']
+by('draft').value=['# '+t.name,'Dataset — '+originName+' | '+(by('source').value||'All sources')+' | Search — '+(by('search').value||'All'),'## Evidence · '+n+' matching reports',...visible.slice(0,5).map(r=>'- #'+r.id+' ('+r.source+') '+r.text),'## Priority',n+' reports × '+t.impact+' impact × '+t.confidence+' confidence / '+t.effort+' person-months = '+score(t,n).toFixed(2),'## Proposed experiment',ideas[selected]||'Interview reporters to identify a shared unmet need before selecting a solution.','Compare the current flow with a prototype on the same task. Randomize which version participants see first.','## Measure',metrics[selected]||'Task completion rate','Track time and failures alongside completion. Set the release threshold after measuring the baseline.','## Open question','Which user segment experiences the largest cost from this problem?'].join('\n\n');by('brief').showModal()}
+function save(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+function backup(){save('signal.json',JSON.stringify({themes,rows,originName,dupes}))}
+function csv(s){
+let out=[],r=[],f='',quoted=false
+for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){f+=c;i++}else quoted=!quoted}else if(!quoted&&(c===','||c==='\n')){r.push(f.trim());f='';if(c==='\n'){out.push(r);r=[]}}else f+=c}
+if(quoted)throw Error('Unclosed CSV quote')
+r.push(f.trim());out.push(r)
+let h=out.shift().map(x=>x.toLowerCase()),a=h.indexOf('text'),b=h.indexOf('source')
+if(a<0)throw Error('CSV needs a text column')
+return out.filter(r=>r[a]).map(r=>({text:r[a],source:r[b]||'CSV'}))}
+async function readData(){try{
+let file=by('file').files[0],s=file?await file.text():by('paste').value
+if(file&&/\.json$/i.test(file.name)){
+let w=JSON.parse(s)
+if(!Array.isArray(w.themes)||w.themes.length<7||!w.themes.every(t=>typeof t.name==='string'&&typeof t.seed==='string'&&[t.impact,t.confidence,t.effort].every(x=>Number.isFinite(x)&&x>0))||!Array.isArray(w.rows)||!w.rows.length||!w.rows.every(r=>typeof r.text==='string'&&typeof r.source==='string'&&Number.isInteger(r.group)&&w.themes[r.group]))throw Error('Invalid workspace')
+themes=w.themes;rows=w.rows.map((r,i)=>({...r,id:i+1}));originName=String(w.originName);dupes=Number(w.dupes)||0;reset();render()
+}else{
+let data=file&&/\.csv$/i.test(file.name)?csv(s):s.split(/\r?\n/).filter(x=>x.trim()).map(text=>({text,source:'Notes'}))
+if(!data.length)throw Error('Add feedback first')
+start(data,file?.name||'Pasted feedback')}
+by('upload').close();by('file').value=by('paste').value=by('err').textContent=''
+}catch(e){by('err').textContent=e.message}}
+start(sample,'Synthetic demo · AI photo editor')
+</script></html>
