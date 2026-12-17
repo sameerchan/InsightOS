@@ -35,6 +35,50 @@ test("separate accounts, workspace persistence, evidence and mobile navigation",
   await fill("Competitor name", "Local rival");
   await button("Save").click();
   await expect(button("Edit Local rival")).toBeVisible();
+  await button("Research").click();
+  await expect(page.getByText(/Worker online/)).toBeVisible();
+  await button("Import file").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "review.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "text,source\nFaster shipping,Survey\nFaster shipping,Survey",
+      ),
+    });
+  await button("Import notes").click();
+  await expect(
+    page.getByText("Faster shipping", { exact: true }).first(),
+  ).toBeVisible();
+  const link = await page.getByText("Export JSON").getAttribute("href");
+  const exported = await page.request.get(link!);
+  expect(await exported.json()).toHaveLength(1);
+  if (process.env.LIVE_RESEARCH === "1") {
+    await button("Agent Reach").click();
+    await fill("Search query", "Photoroom");
+    await button("Run search").click();
+    await expect(page.getByText(/new ·/).first()).toBeVisible({
+      timeout: 65000,
+    });
+    await button("Evidence · 7")
+      .or(page.getByRole("button", { name: /^Evidence · [2-6]$/ }))
+      .click();
+    await button("Review as competitor").first().click();
+    await expect(
+      page.getByRole("dialog").getByLabel("Website (optional)"),
+    ).toHaveValue(/^https?:/);
+    await button("Close").click();
+    await button("Monitor a page").click();
+    await page.locator("select").first().selectOption("pricing");
+    await fill("Public page URL", "https://www.photoroom.com/pricing");
+    await button("Check page").click();
+    await expect(page.locator(".entry").first()).toContainText("1 new", {
+      timeout: 45000,
+    });
+    await button("View history").first().click();
+    await expect(page.getByText(/Photoroom Pricing/).first()).toBeVisible();
+  }
   await button("Reports").click();
   const download = page.waitForEvent("download");
   await button("Download report").click();
@@ -43,6 +87,7 @@ test("separate accounts, workspace persistence, evidence and mobile navigation",
   await signin("other" + email);
   await expect(button("Use sample data")).toBeVisible();
   await expect(page.getByText("Test studio")).toHaveCount(0);
+  expect((await page.request.get(link!)).status()).toBe(403);
   await button("Sign out").click();
   await signin(email, false);
   await expect(button("Edit Local rival")).toBeVisible();
@@ -56,6 +101,9 @@ test("separate accounts, workspace persistence, evidence and mobile navigation",
   await expect(page.getByText(/Add a competitor’s/)).toBeVisible();
   await button("Toggle theme").click();
   await expect(page.locator(".app").first()).toHaveClass(/dark/);
+  await button("Menu").click();
+  await button("Research").click();
+  await expect(page.getByText(/Worker online/)).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);

@@ -9,6 +9,7 @@ playwright-report/
 next-env.d.ts
 node_modules/
 signal*.json
+insight-evidence*.json
 *.csv
 brief.md
 signal-brief.md

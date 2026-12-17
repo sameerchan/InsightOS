@@ -1,0 +1,97 @@
+.research section {
+  padding: clamp(16px, 2.5vw, 30px);
+}
+.research .indicator {
+  color: var(--muted);
+}
+.research form {
+  margin-top: 20px;
+}
+.research .methods,
+.research .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.research .methods {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 4px;
+}
+.research [aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: 0 1px 4px #132e2614;
+}
+.research .inputs {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: 14px;
+  margin: 18px 0 0;
+}
+.research .filters {
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 16px;
+}
+.research .inputs > * {
+  min-width: 0;
+}
+.research .cta {
+  display: flex;
+  margin-top: 16px;
+}
+.research .entry {
+  border-top: 1px solid var(--edge);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.research .entry strong {
+  font-size: 16px;
+  letter-spacing: normal;
+}
+.research .entry h3 {
+  margin: 10px 0 4px;
+}
+.research .entry p {
+  margin: 6px 0;
+}
+.research .actions {
+  margin-top: 12px;
+}
+.research a,
+.research .bad {
+  color: var(--hot);
+  font-weight: 600;
+}
+.research summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 10px 0;
+}
+.research pre {
+  font-size: 14px;
+  line-height: 1.6;
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 14px;
+}
+.research input::file-selector-button {
+  cursor: pointer;
+  color: var(--hot);
+  margin-right: 12px;
+}
+@media (max-width: 840px) {
+  .research .inputs {
+    grid-template-columns: 1fr;
+    gap: 3px;
+  }
+  .research .methods button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .research .line {
+    flex-wrap: wrap;
+  }
+}

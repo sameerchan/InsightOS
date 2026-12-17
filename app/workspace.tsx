@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { trial, ideas, phases, type Session, type Rival } from "./model";
 import { authenticate, logout, change } from "./actions";
+import { Research, useResearch } from "./research";
+import { Telescope } from "lucide-react";
 
 const pages = [
   "Overview",
@@ -36,8 +38,17 @@ const pages = [
   "Opportunities",
   "Reports",
   "Settings",
+  "Research",
 ];
-const icons = [LayoutGrid, Radar, MessagesSquare, Layers, FileText, Settings];
+const icons = [
+  LayoutGrid,
+  Radar,
+  MessagesSquare,
+  Layers,
+  FileText,
+  Settings,
+  Telescope,
+];
 function Brand() {
   return (
     <b className="brand">
@@ -169,14 +180,27 @@ export default function Workspace({
   }, []);
   const space =
     data?.spaces.find((w) => w.id === data.active) ?? data?.spaces[0];
+  const client = useResearch(space);
+  const [lead, setLead] = useState<Rival>();
   const demo = space?.trial,
-    rival = space?.rivals[idx];
+    rival =
+      space?.rivals[idx] || (panel === "Add competitor" ? lead : undefined);
+  function review(url: string) {
+    const u = new URL(url);
+    modal("Add competitor");
+    setLead({
+      name: u.hostname.replace(/^www\./, ""),
+      url: u.origin,
+      notes: "Candidate from " + url.slice(0, 450),
+    });
+  }
   function route(p: number) {
     go(p);
     toggle(false);
     window.scrollTo(0, 0);
   }
   function modal(p: string, i = -1) {
+    setLead(undefined);
     warn("");
     select(i);
     open(p);
@@ -372,8 +396,8 @@ export default function Workspace({
       <MessagesSquare />
       <h3>Waiting for evidence</h3>
       <p>
-        This workspace starts empty. Explore the sample to see how customer
-        themes lead to experiments.
+        Collect sources under Research or explore how the sample turns customer
+        feedback into experiments.
       </p>
       <button
         onClick={() => {
@@ -473,7 +497,8 @@ export default function Workspace({
               <ChevronsUpDown />
             </button>
             <nav>
-              {pages.map((p, i) => {
+              {[0, 6, 1, 2, 3, 4, 5].map((i) => {
+                const p = pages[i];
                 const Icon = icons[i];
                 return (
                   <button
@@ -534,7 +559,7 @@ export default function Workspace({
                             {
                               [
                                 space.rivals.length,
-                                demo ? 39 : 0,
+                                demo ? 39 : client.feed?.feedback || 0,
                                 space.stages.filter((s) => s === "Testing")
                                   .length,
                               ][i]
@@ -546,14 +571,77 @@ export default function Workspace({
                   </div>
                   <div className="cols">
                     <div>
-                      {demo ? <Chart /> : empty}
+                      {demo ? (
+                        <Chart />
+                      ) : (
+                        <section>
+                          <h3>
+                            {client.feed?.total
+                              ? client.feed.total + " records collected"
+                              : "Waiting for evidence"}
+                          </h3>
+                          <p>
+                            Track pricing, find competitors or import customer
+                            notes.
+                          </p>
+                          <button className="cta" onClick={() => route(6)}>
+                            Open research <ArrowRight />
+                          </button>
+                        </section>
+                      )}
                       {rivals}
                     </div>
-                    {demo && cards}
+                    {demo ? (
+                      cards
+                    ) : (
+                      <section>
+                        <h3>Recent evidence</h3>
+                        {client.feed?.items.slice(0, 4).map((r) => (
+                          <button
+                            className="item"
+                            key={r.id}
+                            onClick={() => route(6)}
+                          >
+                            <span>
+                              {r.title}
+                              <small>{r.source}</small>
+                            </span>
+                            <ChevronRight />
+                          </button>
+                        ))}
+                        {!client.feed?.total && (
+                          <p>Your latest sources will appear here.</p>
+                        )}
+                      </section>
+                    )}
                   </div>
                 </>
               )}
-              {page === 1 && rivals}
+              {page === 1 && (
+                <>
+                  {rivals}
+                  {!demo && (
+                    <button onClick={() => route(6)}>
+                      Discover competitors in Research <ArrowRight />
+                    </button>
+                  )}
+                </>
+              )}
+              {page === 6 &&
+                (demo ? (
+                  <section>
+                    <h3>Use a real workspace for research</h3>
+                    <p>Sample workspaces stay separate from live sources.</p>
+                    {add}
+                  </section>
+                ) : (
+                  <Research
+                    key={space.id}
+                    space={space}
+                    client={client}
+                    review={review}
+                  />
+                ))}
               {page === 2 &&
                 (demo ? (
                   <section>
@@ -577,9 +665,29 @@ export default function Workspace({
                     ))}
                   </section>
                 ) : (
+                  <Research
+                    key={space.id}
+                    space={space}
+                    client={client}
+                    review={review}
+                    feedback
+                  />
+                ))}
+              {page === 3 &&
+                (demo ? (
+                  cards
+                ) : client.feed?.total ? (
+                  <section>
+                    <h3>Evidence ready for analysis</h3>
+                    <p>
+                      Review your sources before planning experiments. Automatic
+                      recommendations are not yet available.
+                    </p>
+                    <button onClick={() => route(6)}>Review evidence</button>
+                  </section>
+                ) : (
                   empty
                 ))}
-              {page === 3 && (demo ? cards : empty)}
               {page === 4 && (
                 <section>
                   <FileText />
@@ -792,7 +900,7 @@ export default function Workspace({
               </form>
             )}
             {auth && google && <a href="/api/google">Continue with Google</a>}
-            {manage && rival && (
+            {manage && rival && idx >= 0 && (
               <button onClick={() => modal("Remove competitor", idx)}>
                 <Trash2 /> Remove
               </button>

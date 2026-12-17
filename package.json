@@ -1,31 +1,37 @@
 {
   "name": "insightos",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev -H 127.0.0.1",
+    "dev": "node scripts/serve.mjs dev",
     "build": "next build",
-    "start": "next start -H 127.0.0.1",
+    "start": "node scripts/serve.mjs start",
+    "worker": "node workers/research.ts",
+    "test:engine": "node --test tests/engine.test.ts",
     "check": "tsc --noEmit",
     "test": "playwright test"
   },
   "dependencies": {
+    "@radix-ui/react-dialog": "latest",
+    "@tailwindcss/postcss": "latest",
+    "cheerio": "^1.2.0",
+    "csv-parse": "^7.0.3",
+    "framer-motion": "latest",
+    "google-auth-library": "latest",
+    "ipaddr.js": "^2.5.0",
+    "lucide-react": "latest",
     "next": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "lucide-react": "latest",
-    "framer-motion": "latest",
-    "google-auth-library": "latest",
-    "zod": "latest",
-    "@radix-ui/react-dialog": "latest",
     "tailwindcss": "latest",
-    "@tailwindcss/postcss": "latest"
+    "zod": "latest"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "@playwright/test": "latest",
     "@types/node": "^24",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "@playwright/test": "latest"
+    "typescript": "^5.9.3"
   }
 }

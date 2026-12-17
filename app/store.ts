@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { openStore } from "../research/storage.ts";
 import { randomBytes, createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import type { User, Space, Session } from "./model";
@@ -7,12 +7,7 @@ import type { User, Space, Session } from "./model";
 let local: DatabaseSync;
 export function db() {
   if (local) return local;
-  mkdirSync(".data", { recursive: true });
-  local = new DatabaseSync(
-    ".data/" +
-      (process.env.INSIGHT_TEST === "1" ? "test" : "insight") +
-      ".sqlite",
-  );
+  local = openStore();
   local.exec(`
  PRAGMA busy_timeout=3000;
  PRAGMA journal_mode=WAL;

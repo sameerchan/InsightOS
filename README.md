@@ -2,7 +2,7 @@
 
 InsightOS brings a business goal, a competitor watchlist and potential experiments into a single workspace.
 
-## Stage 1 · Local app
+## Stage 2 · Local app and research worker
 
 Use Node.js 24 and npm. From the repository root run
 
@@ -20,7 +20,37 @@ Open [InsightOS on this computer](http://127.0.0.1:3000). Create a local email a
 | Discovery | Example conversion chart, customer themes and experiment decisions in the sample workspace |
 | Reports | Markdown export using the active workspace |
 
-New workspaces have no synthetic observations. Automatic collection and AI research are planned for later stages. The sample numbers are fictional.
+### Try a research run
+
+Create a **new workspace**. The sample workspace is fictional and does not collect data.
+
+1. Open **Research → Agent Reach**. Choose competitor discovery, enter a business and its category, and run a search. Review each source before adding a competitor. Comparison sites and the business itself may appear in results.
+2. In **Monitor a page**, select pricing or features and paste the exact public URL. Choose once, daily or weekly. Under **Sources**, inspect the outcome, stop repeats, or run another check. Deleting a source also removes its history.
+3. In **Customer voice**, upload customer evidence as CSV (required `text`, optional `source,url,title,date`) or UTF-8 Markdown/TXT separated by blank lines. Maximum 500 KB and 1,000 rows or paragraphs. Reuse the filename for subsequent imports to deduplicate within that source.
+4. Inspect the latest 150 records in **Research**. Export JSON for all stored records, including timestamps, changed lines and original source links where supplied. Keep exports private.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  A[Next.js workspace] --> B[Authenticated research API]
+  B --> C[(SQLite jobs and evidence)]
+  B --> D[File parser]
+  D --> C
+  C --> E[Separate Node worker]
+  E --> F[Agent Reach public search]
+  E --> G[Public page collector]
+  F --> H[Normalize, deduplicate and version]
+  G --> H
+  H --> C
+  C --> B
+```
+
+The web app and worker share the Stage 1 database on one machine. The API checks workspace membership on reads, writes and exports. The worker leases one queued or overdue job at a time. A stopped worker resumes overdue checks on startup. The scheduler only runs while the worker is alive. Run one worker per database. The launcher starts both with `npm run dev` or `npm start` after a build. For a separate deployment, run Next.js alone and `npm run worker` from the same directory.
+
+Agent Reach must be installed locally for searches. Verify with `agent-reach channels` and `agent-reach web search "sample business" --limit 3`. The worker detects the standard Windows virtual environment or uses the executable on PATH. Override with `AGENT_REACH_BIN` in `.env.local` pointing to an executable, not a shell script wrapper on Windows. Search sends the entered query to the web backend. Reddit, reviews, social and ad searches return public search results, not authenticated feeds, full reviews or ad performance. Agent Reach errors pause repeats for that source.
+
+The page collector makes direct requests to the specified public HTTP(S) page, checks redirects and stores up to 24,000 characters of extracted text. No browser JavaScript runs. Dynamic prices may be absent. Currency mentions and text changes need human verification. Identical consecutive checks update last-seen time. A later reversal creates a new snapshot. Failed checks leave earlier evidence intact. Search results and imports deduplicate by content and attribution within each source. Automated interpretation and recommendations belong to Stage 3.
 
 ### Storage and sign-in
 
@@ -30,7 +60,7 @@ Optional Google sign-in requires a Google OAuth web application. Copy `.env.exam
 
 ### Checks
 
-Run `npm run build`, `npm run check` and `npm test`. Playwright starts the production build on port 3472 with a separate test database and uses Microsoft Edge by default. Set `PW_CHANNEL=chromium` to use an installed Playwright Chromium browser.
+Run `npm run test:engine`, `npm run build`, `npm run check` and `npm test`. Playwright starts the production build and worker on port 3472 with a separate test database and uses Microsoft Edge by default. Set `PW_CHANNEL=chromium` to use an installed Playwright Chromium browser. Set `LIVE_RESEARCH=1` to include a live Agent Reach search and public Photoroom pricing page. External content may change.
 
 ---
 
