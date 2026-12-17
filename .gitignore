@@ -1,5 +1,12 @@
 .env
 .env.*
+!.env.example
+.next/
+.data/
+*.tsbuildinfo
+test-results/
+playwright-report/
+next-env.d.ts
 node_modules/
 signal*.json
 *.csv
