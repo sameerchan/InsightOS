@@ -1,0 +1,40 @@
+services:
+  insight:
+    build: .
+    restart: unless-stopped
+    environment:
+      INSIGHT_HOSTED: "1"
+      APP_URL: https://${INSIGHT_DOMAIN:?Set INSIGHT_DOMAIN to your public hostname}
+      INSIGHT_SIGNUP_MODE: ${INSIGHT_SIGNUP_MODE:-google}
+      INSIGHT_INVITE_CODE: ${INSIGHT_INVITE_CODE:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      INSIGHT_SEARCH_PROVIDER: ${INSIGHT_SEARCH_PROVIDER:-off}
+      EXA_API_KEY: ${EXA_API_KEY:-}
+      INSIGHT_SEARCH_DAILY_LIMIT: ${INSIGHT_SEARCH_DAILY_LIMIT:-250}
+    volumes:
+      - insight-data:/app/.data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 15m
+      retries: 3
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      INSIGHT_DOMAIN: ${INSIGHT_DOMAIN:?Set INSIGHT_DOMAIN to your public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - insight
+volumes:
+  insight-data:
+  caddy-data:
+  caddy-config:

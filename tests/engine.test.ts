@@ -120,3 +120,16 @@ test("Agent Reach filters unsafe links, removes tracking and pauses scheduled fa
   assert.match(failed.message, /NEED_LOGIN/);
   db.close();
 });
+test("provider cooldown pauses search across workspaces while page jobs can continue", async () => {
+  const db = openStore(true);
+  enqueue(db, "A", "reviews", "reviews", 86400000);
+  await processNext(db, async () =>
+    decode('{"ok":false,"error":{"code":"RATE_LIMITED"}}'),
+  );
+  enqueue(db, "B", "discover", "competitors");
+  const p = enqueue(db, "B", "site", "https://example.org");
+  assert.equal(claim(db)?.id, p.id);
+  assert.equal(claim(db), undefined);
+  assert.equal(claim(db, Date.now() + 3600001)?.channel, "discover");
+  db.close();
+});

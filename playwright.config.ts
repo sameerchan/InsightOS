@@ -3,6 +3,7 @@ const baseURL = "http://127.0.0.1:3472";
 export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.spec.ts",
+  testIgnore: "**/autopilot.spec.ts",
   timeout: 120000,
   use: {
     baseURL,

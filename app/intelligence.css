@@ -1,0 +1,127 @@
+.intel .actions {
+  flex-wrap: wrap;
+}
+.intel .eyebrow {
+  margin-bottom: 6px;
+}
+.intel .tabs {
+  margin: 22px 0 16px;
+  gap: 6px;
+}
+.intel [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.intel .notice {
+  color: var(--hot);
+}
+.intel select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.intel summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: 14px;
+}
+.intel .method {
+  margin-bottom: 16px;
+  color: var(--muted);
+}
+.intel .citation {
+  padding: 10px 0;
+}
+.intel blockquote {
+  white-space: pre-wrap;
+  margin: 10px 0;
+  padding: 14px;
+  border-left: 3px solid var(--hot);
+  background: var(--bg);
+}
+.intel a {
+  color: var(--hot);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px;
+}
+.intel .finding {
+  border-top: 1px solid var(--edge);
+  padding: 20px 0 6px;
+  margin-top: 16px;
+}
+.intel .finding p {
+  margin: 8px 0;
+}
+.intel form {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 22px 0 10px;
+}
+.intel form label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.intel form button {
+  margin-bottom: 0;
+}
+.intel .line {
+  flex-wrap: wrap;
+}
+.intel section {
+  min-width: 0;
+}
+.intel .review,
+.intel li {
+  margin: 10px 0;
+}
+.intel .review summary {
+  color: var(--muted);
+}
+.intel .review form {
+  flex-wrap: wrap;
+}
+.intel .review label {
+  min-width: min(180px, 100%);
+}
+.intel .review select {
+  display: block;
+  width: 100%;
+}
+.intel .actions + h3,
+.intel button + h3 {
+  margin-top: 24px;
+}
+.intel section {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .intel .review form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .intel form:not(.review form) {
+    flex-wrap: wrap;
+  }
+}
+.intel .finding > label:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 12px 8px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.intel .finding > label:first-child input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--hot);
+}
+.intel input[aria-label="Batch theme"] {
+  width: min(100%, 300px);
+}

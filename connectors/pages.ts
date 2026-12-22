@@ -1,9 +1,9 @@
-import { load } from "cheerio";
+import { document, elements, textOf } from "./html.ts";
 import { lookup } from "node:dns/promises";
 import { get as http } from "node:http";
 import { get as https } from "node:https";
 import ipaddr from "ipaddr.js";
-import { safeURL, type Observation } from "../research/types.ts";
+import { safeURL, productOfferPrefix, type ProductOffer, type Observation } from "../research/types.ts";
 
 export function isPublic(ip: string) {
   const addr = ipaddr.process(ip);
@@ -80,17 +80,33 @@ export async function fetchHTML(
   });
 }
 export function extract(url: URL, html: string): Observation {
-  const $ = load(html);
-  const title = $("title").first().text().trim() || url.hostname;
-  const description = $('meta[name="description"]').attr("content") || "";
-  $(
-    "script,style,noscript,template,svg,nav,footer,form,iframe,[hidden]",
-  ).remove();
-  $("p,br,h1,h2,h3,h4,li,div,tr,article,section").each((_, el) => {
-    $(el).after("\n");
-  });
-  const lines = [$("main").length ? $("main").text() : $("body").text()]
-    .join("")
+  const doc=document(html);
+  const title=textOf(elements(doc,e=>e.name==="title",1)[0]).trim()||url.hostname;
+  const description=elements(doc,e=>e.name==="meta"&&e.attribs.name==="description",1)[0]?.attribs.content||"";
+  const offers: ProductOffer[] = [];
+  function visit(value: unknown, depth=0) {
+    if(depth>12||offers.length>=12||!value||typeof value!=="object")return;
+    if(Array.isArray(value)){value.slice(0,100).forEach(v=>visit(v,depth+1));return;}
+    const node=value as Record<string,unknown>;
+    if([node["@type"]].flat().some(t=>t==="Product"||t==="https://schema.org/Product")&&typeof node.name==="string") {
+      for(const offer of [node.offers].flat().slice(0,12)) {
+        if(!offer||typeof offer!=="object")continue;
+        const o=offer as Record<string,unknown>;
+        const currency=String(o.priceCurrency??""), amount=String(o.price??o.lowPrice??""), highAmount=o.highPrice==null?undefined:String(o.highPrice);
+        if(!/^[A-Z]{3}$/.test(currency)||!/^\d+(?:\.\d+)?$/.test(amount)||(highAmount&&!/^\d+(?:\.\d+)?$/.test(highAmount)))continue;
+        const entry={name:node.name.replace(/\s+/g," ").slice(0,200),currency,amount,highAmount,availability:typeof o.availability==="string"?o.availability.split("/").at(-1):undefined};
+        if(!offers.some(existing=>JSON.stringify(existing)===JSON.stringify(entry)))offers.push(entry);
+        if(offers.length>=12)break;
+      }
+    }
+    for(const key of ["@graph","mainEntity","itemListElement","item","hasVariant"])visit(node[key],depth+1);
+  }
+  for(const script of elements(doc,e=>e.name==="script"&&e.attribs.type==="application/ld+json",30)){
+    try{visit(JSON.parse(textOf(script)));}catch{}
+  }
+  const skip=new Set(["script","style","noscript","template","svg","nav","footer","form","iframe"]);
+  const main=elements(doc,e=>e.name==="main",1)[0]??elements(doc,e=>e.name==="body",1)[0]??doc;
+  const lines = textOf(main,e=>skip.has(e.name)||"hidden" in e.attribs,true)
     .split("\n")
     .map((v) => v.replace(/\s+/g, " ").trim())
     .filter(Boolean);
@@ -103,7 +119,7 @@ export function extract(url: URL, html: string): Observation {
     url: url.href,
     title,
     source: "Public page",
-    body: [title, description, ...lines].join("\n"),
+    body: [title, description, ...offers.map(o=>productOfferPrefix+JSON.stringify(o)), ...lines].join("\n"),
   };
 }
 export async function page(target: string) {

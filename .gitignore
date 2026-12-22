@@ -10,6 +10,8 @@ next-env.d.ts
 node_modules/
 signal*.json
 insight-evidence*.json
+insight-report*.json
+InsightOS*.md
 *.csv
 brief.md
 signal-brief.md

@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { existsSync } from "node:fs";
 import { safeURL, type Job, type Observation } from "../research/types.ts";
+import { searchProvider } from "../runtime/config.ts";
 const execute = promisify(execFile);
 const installed = join(
   homedir(),
@@ -35,6 +36,36 @@ export function query(job: Job) {
   }
 }
 export class ReachError extends Error {}
+export function decodeExa(raw: unknown): Observation[] {
+  const results = (raw as {results?: unknown})?.results;
+  if(!Array.isArray(results))throw new ReachError("Exa returned an unreadable response.");
+  return results.slice(0,6).flatMap(row=>{
+    try {
+      const url=safeURL(String(row.url));
+      const title=String(row.title||url.hostname).slice(0,240);
+      const content=Array.isArray(row.highlights)?row.highlights.filter((v:unknown)=>typeof v==="string").join("\n"):"";
+      return [{url:url.href,title,body:(content||title).slice(0,5000),source:"Exa · public search result",published:typeof row.publishedDate==="string"?row.publishedDate.slice(0,60):""}];
+    } catch{return [];}
+  });
+}
+export async function searchExa(q: string, request = fetch) {
+  const key=process.env.EXA_API_KEY;
+  if(!key)throw new ReachError("Search is unavailable. Configure EXA_API_KEY on the server.");
+  let response:Response;
+  try {
+    response=await request("https://api.exa.ai/search",{method:"POST",headers:{"x-api-key":key,"content-type":"application/json"},body:JSON.stringify({query:q,numResults:6,type:"auto",contents:{highlights:true}}),redirect:"error",signal:AbortSignal.timeout(45000)});
+  }catch{throw new ReachError("Exa search request failed.");}
+  if(response.status===429)throw new ReachError("Exa · RATE_LIMITED");
+  if(response.status===401||response.status===403)throw new ReachError("Exa · PLATFORM_BLOCKED · Check the server credential.");
+  if(!response.ok)throw new ReachError("Exa search returned HTTP "+response.status);
+  const reader=response.body?.getReader(); if(!reader)throw new ReachError("Exa returned no content.");
+  try {
+    let length=0;const chunks:Uint8Array[]=[];
+    while(true){const item=await reader.read();if(item.done)break;length+=item.value.byteLength;if(length>4000000)throw new ReachError("Exa response too large.");chunks.push(item.value);}
+    return decodeExa(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+  }catch{throw new ReachError("Exa returned an unreadable response.");}
+  finally{await reader.cancel().catch(()=>{});}
+}
 export function decode(raw: string) {
   const data = JSON.parse(raw);
   if (!data.ok)
@@ -68,6 +99,9 @@ export async function search(job: Job) {
   const q = query(job);
   if (q.startsWith("-") || /[\x00-\x1f]/.test(q))
     throw new ReachError("Invalid search query.");
+  const provider=searchProvider();
+  if(provider==="off")throw new ReachError("Public search is disabled. Direct sources and imports are available.");
+  if(provider==="exa")return searchExa(q);
   const env: NodeJS.ProcessEnv = {
     PYTHONUTF8: "1",
     NODE_ENV: process.env.NODE_ENV,

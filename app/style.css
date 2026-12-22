@@ -427,7 +427,8 @@ label {
   margin-bottom: 16px;
 }
 input,
-select {
+select,
+textarea {
   display: block;
   margin-top: 6px;
   font: inherit;
@@ -452,7 +453,7 @@ select {
   color: #932d14;
   border-radius: 9px;
 }
-.app > [role="alert"] {
+.app:not(.sheet) > [role="alert"] {
   position: fixed;
   bottom: 20px;
   right: 20px;
@@ -535,5 +536,59 @@ select {
   .metrics small {
     font-size: 12px;
     min-height: 38px;
+  }
+}
+.autopilot {
+  margin: 16px 0;
+}
+.autopilot-progress {
+  display: flex;
+  height: 7px;
+  background: var(--soft);
+  overflow: hidden;
+  border-radius: 6px;
+  margin: 12px 0 8px;
+}
+.autopilot-progress span {
+  display: block;
+  height: 100%;
+  background: #27936c;
+}
+.autopilot-progress .empty { background: #d3a047; }
+.autopilot-progress .unavailable { background: #c35a5a; }
+.autopilot-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.autopilot-stats div {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 12px;
+}
+.autopilot-stats b {
+  display: block;
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+.autopilot-stats small {
+  display: block;
+}
+.autopilot .actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.autopilot a {
+  color: var(--hot);
+  overflow-wrap: anywhere;
+}
+.auto-candidates {
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .autopilot-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

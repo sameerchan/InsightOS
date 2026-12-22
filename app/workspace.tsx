@@ -26,9 +26,22 @@ import {
   Building2,
   FlaskConical,
 } from "lucide-react";
-import { trial, ideas, phases, type Session, type Rival } from "./model";
+import {
+  trial,
+  ideas,
+  phases,
+  stage,
+  metTarget,
+  type Session,
+  type Rival,
+} from "./model";
+import { ExperimentForm, Opportunities, type Editor } from "./opportunities";
 import { authenticate, logout, change } from "./actions";
 import { Research, useResearch } from "./research";
+import Intelligence from "./intelligence";
+import { Autopilot } from "./autopilot";
+import { Executive, downloadMarkdown } from "./executive";
+import { Sparkles } from "lucide-react";
 import { Telescope } from "lucide-react";
 
 const pages = [
@@ -39,6 +52,7 @@ const pages = [
   "Reports",
   "Settings",
   "Research",
+  "Intelligence",
 ];
 const icons = [
   LayoutGrid,
@@ -48,6 +62,7 @@ const icons = [
   FileText,
   Settings,
   Telescope,
+  Sparkles,
 ];
 function Brand() {
   return (
@@ -160,10 +175,14 @@ export default function Workspace({
   initial,
   google,
   failed,
+  signup,
+  searchMode,
 }: {
   initial: Session | null;
   google: boolean;
   failed: boolean;
+  signup: "local" | "invite" | "google";
+  searchMode: "reach" | "exa" | "off";
 }) {
   const [data, set] = useState(initial),
     [page, go] = useState(0),
@@ -182,6 +201,19 @@ export default function Workspace({
     data?.spaces.find((w) => w.id === data.active) ?? data?.spaces[0];
   const client = useResearch(space);
   const [lead, setLead] = useState<Rival>();
+  const [editor, setEditor] = useState<Editor>();
+  function editExperiment(value: Editor) {
+    setEditor(value);
+    modal(
+      value.op === "plan"
+        ? "Plan experiment"
+        : value.op === "edit"
+          ? "Edit plan"
+          : value.test.started
+            ? "Record outcome"
+            : "Cancel plan",
+    );
+  }
   const demo = space?.trial,
     rival =
       space?.rivals[idx] || (panel === "Add competitor" ? lead : undefined);
@@ -225,16 +257,19 @@ export default function Workspace({
   ) {
     await run(async () => {
       const res = await change(action, id, input);
+      if(action==="delete_account"&&!res.error){location.assign("/");return;}
       if (res.error || !res.data) {
         warn(res.error || "Reload and sign in again.");
         return;
       }
       set(res.data);
       modal("");
-      if (["demo", "create", "switch"].includes(action)) route(0);
+      if (["demo", "create", "switch", "auto_create", "delete_workspace"].includes(action))
+        route(0);
     });
   }
   const auth = panel === "Sign in" || panel === "Create account";
+  const autoCreate = panel === "Research a business";
   const business = panel === "New workspace" || panel === "Edit workspace";
   const edit = panel === "Edit workspace" ? space : null;
   const manage = panel === "Add competitor" || panel === "Edit competitor";
@@ -251,6 +286,7 @@ export default function Workspace({
         if (msg) warn(msg);
         else location.assign("/");
       });
+    if (autoCreate) return update("auto_create", values);
     if (business) return update(edit ? "edit" : "create", values);
     if (manage && space) {
       const next = space.rivals.slice();
@@ -258,6 +294,8 @@ export default function Workspace({
       return update("rivals", next);
     }
     if (panel === "Profile") return update("name", values.name);
+    if(panel==="Delete workspace")return update("delete_workspace",values.confirm);
+    if(panel==="Delete account")return update("delete_account",values.confirm);
   }
   function download() {
     if (!space) return;
@@ -286,13 +324,42 @@ export default function Workspace({
             a.test,
         ),
       );
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([lines.join("\n\n")], { type: "text/markdown" }),
-    );
-    a.download = "InsightOS.md";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    if (space.experiments?.length) {
+      lines.push("## Experiments and decisions");
+      for (const t of space.experiments) {
+        const actual = t.outcome?.result;
+        lines.push(
+          "### " + t.theme + " · " + stage(t),
+          t.hypothesis,
+          "Evidence brief · " +
+            new Date(t.brief).toISOString() +
+            " · " +
+            t.notes +
+            " notes · " +
+            t.negative +
+            " negative",
+          "Owner · " + t.owner + " · Review " + t.review,
+          t.metric + " · Baseline " + t.baseline + " · Target " + t.target,
+        );
+        if (t.started)
+          lines.push("Started " + new Date(t.started).toISOString());
+        if (t.outcome)
+          lines.push(
+            actual === undefined
+              ? "No result recorded"
+              : "Observed " +
+                  actual +
+                  " · " +
+                  (metTarget(t, actual) ? "Target met" : "Target missed"),
+            new Date(t.outcome.date).toISOString() +
+              " · " +
+              t.outcome.decision +
+              " · " +
+              t.outcome.reason,
+          );
+      }
+    }
+    downloadMarkdown("InsightOS.md", lines);
   }
   const mode = (
     <button
@@ -316,6 +383,11 @@ export default function Workspace({
       }
     >
       <LogOut /> Sign out
+    </button>
+  );
+  const autoAdd = (
+    <button className="cta" onClick={() => modal("Research a business")}>
+      <Sparkles /> Research a business
     </button>
   );
   const add = (
@@ -353,14 +425,19 @@ export default function Workspace({
   const rivals = space && (
     <section>
       <div className="line">
-        <h3>Competitors · {space.rivals.length}</h3>
+        <h3>
+          {client.feed?.automation ? "Saved competitors" : "Competitors"} ·{" "}
+          {space.rivals.length}
+        </h3>
         <button onClick={() => modal("Add competitor")}>
           <Plus /> Add
         </button>
       </div>
       {!space.rivals.length && (
         <p>
-          Add a competitor’s website and your observations to start a watchlist.
+          {client.feed?.automation
+            ? "Save a discovered candidate or add a competitor website to your manual watchlist."
+            : "Add a competitor’s website and your observations to start a watchlist."}
         </p>
       )}
       {space.rivals.map((r, i) => (
@@ -391,24 +468,6 @@ export default function Workspace({
     </section>
   );
 
-  const empty = (
-    <section>
-      <MessagesSquare />
-      <h3>Waiting for evidence</h3>
-      <p>
-        Collect sources under Research or explore how the sample turns customer
-        feedback into experiments.
-      </p>
-      <button
-        onClick={() => {
-          const found = data?.spaces.find((w) => w.trial);
-          return found ? update("switch", null, found.id) : update("demo");
-        }}
-      >
-        Explore sample <ArrowRight />
-      </button>
-    </section>
-  );
   return (
     <div className={dark ? "app dark" : "app"}>
       {!space ? (
@@ -417,7 +476,7 @@ export default function Workspace({
             <Brand />
             {mode}
             {data ? (
-              exit
+              <>{exit}<button onClick={()=>modal("Delete account")}>Delete account</button></>
             ) : (
               <button onClick={() => modal("Sign in")}>
                 Sign in <ArrowUpRight />
@@ -446,6 +505,7 @@ export default function Workspace({
               <div className="actions">
                 {data ? (
                   <>
+                    {autoAdd}
                     {add}
                     <button onClick={() => update("demo")}>
                       Use sample data
@@ -453,12 +513,12 @@ export default function Workspace({
                   </>
                 ) : (
                   <>
-                    <button
+                    {signup==="google" ? <a className="cta" href="/api/google">Create account with Google <ArrowRight /></a> : <button
                       className="cta"
                       onClick={() => modal("Create account")}
                     >
                       Create account <ArrowRight />
-                    </button>
+                    </button>}
                     <button onClick={() => modal("Sign in")}>Sign in</button>
                   </>
                 )}
@@ -497,7 +557,7 @@ export default function Workspace({
               <ChevronsUpDown />
             </button>
             <nav>
-              {[0, 6, 1, 2, 3, 4, 5].map((i) => {
+              {[0, 6, 7, 1, 2, 3, 4, 5].map((i) => {
                 const p = pages[i];
                 const Icon = icons[i];
                 return (
@@ -549,45 +609,71 @@ export default function Workspace({
               {page === 0 && (
                 <>
                   <div className="metrics">
-                    {["Competitors", "Customer notes", "Active tests"].map(
-                      (label, i) => (
-                        <button key={label} onClick={() => route(i + 1)}>
-                          <small>
-                            {label} <ArrowUpRight />
-                          </small>
-                          <strong>
-                            {
-                              [
-                                space.rivals.length,
-                                demo ? 39 : client.feed?.feedback || 0,
-                                space.stages.filter((s) => s === "Testing")
-                                  .length,
-                              ][i]
-                            }
-                          </strong>
-                        </button>
-                      ),
-                    )}
+                    {[
+                      client.feed?.automation
+                        ? "Competitor candidates"
+                        : "Competitors",
+                      "Customer notes",
+                      "Active tests",
+                    ].map((label, i) => (
+                      <button key={label} onClick={() => route(i + 1)}>
+                        <small>
+                          {label} <ArrowUpRight />
+                        </small>
+                        <strong>
+                          {
+                            [
+                              client.feed?.automation
+                                ? client.feed.automation.candidates.filter(
+                                    (c) => c.status === "candidate",
+                                  ).length
+                                : space.rivals.length,
+                              demo ? 39 : client.feed?.feedback || 0,
+                              demo
+                                ? space.stages.filter((s) => s === "Testing")
+                                    .length
+                                : (space.experiments?.filter(
+                                    (t) => t.started && !t.outcome,
+                                  ).length ?? 0),
+                            ][i]
+                          }
+                        </strong>
+                      </button>
+                    ))}
                   </div>
+                  {!demo && (
+                    <>
+                      <Autopilot
+                        space={space}
+                        client={client}
+                        route={route}
+                        review={review}
+                      />
+                      <Executive
+                        space={space}
+                        feed={client.feed}
+                        route={route}
+                      />
+                    </>
+                  )}
                   <div className="cols">
                     <div>
                       {demo ? (
                         <Chart />
                       ) : (
-                        <section>
-                          <h3>
-                            {client.feed?.total
-                              ? client.feed.total + " records collected"
-                              : "Waiting for evidence"}
-                          </h3>
-                          <p>
-                            Track pricing, find competitors or import customer
-                            notes.
-                          </p>
-                          <button className="cta" onClick={() => route(6)}>
-                            Open research <ArrowRight />
-                          </button>
-                        </section>
+                        !client.feed?.total && (
+                          <section>
+                            <h3>Waiting for evidence</h3>
+                            <p>
+                              {client.feed?.jobs.length || 0} research sources ·
+                              Track pricing, find competitors or import customer
+                              notes.
+                            </p>
+                            <button className="cta" onClick={() => route(6)}>
+                              Open research <ArrowRight />
+                            </button>
+                          </section>
+                        )
                       )}
                       {rivals}
                     </div>
@@ -620,6 +706,15 @@ export default function Workspace({
               {page === 1 && (
                 <>
                   {rivals}
+                  {!demo && (
+                    <Autopilot
+                      space={space}
+                      client={client}
+                      route={route}
+                      competitors
+                      review={review}
+                    />
+                  )}
                   {!demo && (
                     <button onClick={() => route(6)}>
                       Discover competitors in Research <ArrowRight />
@@ -673,28 +768,54 @@ export default function Workspace({
                     feedback
                   />
                 ))}
+              {page === 7 &&
+                (demo ? (
+                  <section>
+                    <h3>Analyze your own evidence</h3>
+                    <p>
+                      Create a business and add research or customer feedback to
+                      run the local models.
+                    </p>
+                    {add}
+                  </section>
+                ) : (
+                  <Intelligence
+                    key={space.id}
+                    space={space}
+                    total={client.feed?.total}
+                    research={() => route(6)}
+                    opportunities={() => route(3)}
+                  />
+                ))}
               {page === 3 &&
                 (demo ? (
                   cards
-                ) : client.feed?.total ? (
-                  <section>
-                    <h3>Evidence ready for analysis</h3>
-                    <p>
-                      Review your sources before planning experiments. Automatic
-                      recommendations are not yet available.
-                    </p>
-                    <button onClick={() => route(6)}>Review evidence</button>
-                  </section>
                 ) : (
-                  empty
+                  <Opportunities
+                    space={space}
+                    total={client.feed?.total}
+                    open={editExperiment}
+                    start={(command) => update("experiment", command)}
+                    intelligence={() => route(7)}
+                    busy={busy}
+                    autonomous={!!client.feed?.automation?.enabled}
+                  />
                 ))}
+              {page === 4 && !demo && (
+                <Executive
+                  space={space}
+                  feed={client.feed}
+                  route={route}
+                  reports
+                />
+              )}
               {page === 4 && (
                 <section>
                   <FileText />
                   <h3>Workspace brief</h3>
                   <p>
                     Download a Markdown summary of your goal, competitor notes
-                    and current experiments.
+                    and experiment decisions.
                   </p>
                   <button onClick={download}>
                     <Download /> Download report
@@ -716,7 +837,10 @@ export default function Workspace({
                         Edit workspace
                       </button>
                     )}
+                    {autoAdd}
                     {add}
+                    <p><small>Public research · {searchMode==="off"?"Direct sources and imports only":searchMode==="exa"?"Exa search":"Agent Reach search"}</small></p>
+                    <button onClick={()=>modal("Delete workspace")}><Trash2/> Delete workspace</button>
                   </section>
                   <section>
                     <h3>{data?.user.name}</h3>
@@ -725,6 +849,7 @@ export default function Workspace({
                       Edit profile
                     </button>
                     {exit}
+                    <button onClick={()=>modal("Delete account")}><Trash2/> Delete account</button>
                   </section>
                 </div>
               )}
@@ -767,12 +892,31 @@ export default function Workspace({
                     {w.id === space?.id && <Check />}
                   </button>
                 ))}
+                {autoAdd}
                 {add}
                 {!data?.spaces.some((w) => w.trial) && (
                   <button onClick={() => update("demo")}>Explore sample</button>
                 )}
               </>
             )}
+            {editor &&
+              space &&
+              data &&
+              [
+                "Plan experiment",
+                "Edit plan",
+                "Record outcome",
+                "Cancel plan",
+              ].includes(panel) && (
+                <ExperimentForm
+                  key={panel}
+                  editor={editor}
+                  metric={space.metric}
+                  owner={data.user.name}
+                  busy={busy}
+                  save={(command) => update("experiment", command)}
+                />
+              )}
             {panel === "Experiment brief" && idx >= 0 && (
               <>
                 <h3>{ideas[idx].title}</h3>
@@ -817,19 +961,56 @@ export default function Workspace({
                 </button>
               </>
             )}
-            {(auth || business || manage || panel === "Profile") && (
+            {(panel==="Delete workspace"||panel==="Delete account")&&(
+              <form onSubmit={submit}>
+                <p>{panel==="Delete workspace"?"This permanently removes this workspace and its research, reports and decisions from the live database.":"This permanently removes your account, all workspaces and active sessions from the live database. A recent sign-in is required."}</p>
+                <label>Enter {panel==="Delete workspace"?space?.name:data?.user.email} to confirm<input name="confirm" required maxLength={254}/></label>
+                <button disabled={busy}>{panel==="Delete workspace"?"Permanently delete workspace":"Permanently delete account"}</button>
+              </form>
+            )}
+            {(auth ||
+              business ||
+              autoCreate ||
+              manage ||
+              panel === "Profile") && (
               <form key={panel} onSubmit={submit}>
                 {auth ? (
                   <>
                     {panel === "Create account" && (
                       <Field name="name" label="Your name" />
                     )}
+                    {panel==="Create account"&&signup==="invite"&&<Field name="invite" label="Invite code" type="password"/>}
                     <Field type="email" name="email" label="Email" />
                     <Field
                       type="password"
                       name="password"
                       label="Password"
                       hint="At least 10 characters"
+                    />
+                  </>
+                ) : autoCreate ? (
+                  <>
+                    <p>
+                      Enter a business name. Autopilot will find public evidence
+                      and update your workspace as collection completes.
+                    </p>
+                    {searchMode==="off"&&<p><small>Public search is disabled on this server. App Store feedback and available direct sources may still be collected.</small></p>}
+                    <Field
+                      name="name"
+                      label="Business name"
+                      hint="e.g. Manychat"
+                    />
+                    <Field
+                      name="url"
+                      label="Website (optional)"
+                      type="url"
+                      required={false}
+                    />
+                    <Field
+                      name="industry"
+                      label="Industry or location (optional)"
+                      required={false}
+                      hint="Helps resolve similar names"
                     />
                   </>
                 ) : business ? (
@@ -895,7 +1076,14 @@ export default function Workspace({
                   />
                 )}
                 <button className="cta" disabled={busy}>
-                  {busy ? "Saving…" : auth ? panel : "Save"} <ArrowRight />
+                  {busy
+                    ? "Saving…"
+                    : auth
+                      ? panel
+                      : autoCreate
+                        ? "Start research"
+                        : "Save"}{" "}
+                  <ArrowRight />
                 </button>
               </form>
             )}

@@ -11,11 +11,26 @@ import {
   Pause,
   ArrowRight,
 } from "lucide-react";
-import { channels, type Channel, type Feed } from "../research/types";
+import {
+  channels,
+  automatedChannels,
+  isFeedback,
+  type Channel,
+  type Feed,
+} from "../research/types";
 import type { Space } from "./model";
 import "./research.css";
 
 const stamp = (n: number) => new Date(n).toLocaleString();
+function displayTarget(j: { channel: Channel; target: string }) {
+  try {
+    if (j.channel === "app_lookup")
+      return JSON.parse(j.target).name + " · US App Store";
+    if (j.channel === "apple_reviews") return "App Store ID " + j.target;
+    if (j.channel === "public_reviews") return JSON.parse(j.target).url;
+  } catch {}
+  return j.target;
+}
 export function useResearch(space?: Space) {
   const key = space && !space.trial ? space.id : "";
   const url = "/api/research?space=" + encodeURIComponent(key);
@@ -98,6 +113,7 @@ export function Research({
   const [target, setTarget] = useState(
     space.url || space.name + " " + space.industry,
   );
+  const [excerpt, setExcerpt] = useState("");
   const [days, schedule] = useState(0),
     [tab, show] = useState("Evidence"),
     [filter, limit] = useState(""),
@@ -106,11 +122,11 @@ export function Research({
   const file = useRef<HTMLInputElement>(null);
   const direct = ["site", "features", "pricing"].includes(channel);
   const jobs =
-    feed?.jobs.filter((j) => !feedback || j.channel === "upload") || [];
+    feed?.jobs.filter((j) => !feedback || isFeedback(j.channel)) || [];
   const items =
     feed?.items.filter(
       (r) =>
-        (!feedback || r.channel === "upload") &&
+        (!feedback || isFeedback(r.channel)) &&
         (!filter || String(r.job) === filter) &&
         [r.title, r.source, r.body, r.url]
           .join(" ")
@@ -119,6 +135,7 @@ export function Research({
     ) || [];
   function select(c: Channel) {
     choose(c);
+    setExcerpt("");
     setProblem("");
     setTarget(
       ["site", "pricing", "features"].includes(c)
@@ -140,6 +157,9 @@ export function Research({
       }
       ok = await send({ op: "import", name: f.name, body: await f.text() });
       if (ok && file.current) file.current.value = "";
+    } else if (direct && excerpt.trim()) {
+      ok = await send({ op: "snapshot", target, channel, body: excerpt });
+      if (ok) setExcerpt("");
     } else ok = await send({ op: "add", target, days, channel });
     if (ok) {
       show(channel === "upload" ? "Evidence" : "Sources");
@@ -213,6 +233,7 @@ export function Research({
                       .filter(
                         ([k]) =>
                           k !== "upload" &&
+                          !automatedChannels.includes(k as Channel) &&
                           ["site", "pricing", "features"].includes(k) ===
                             direct,
                       )
@@ -258,6 +279,25 @@ export function Research({
                   </select>
                 </label>
               </div>
+              {direct && (
+                <details>
+                  <summary>
+                    Import a public page excerpt if collection fails
+                  </summary>
+                  <label>
+                    Public page text
+                    <textarea
+                      value={excerpt}
+                      onChange={(e) => setExcerpt(e.target.value)}
+                      maxLength={24000}
+                      placeholder="Paste relevant publicly visible content from the URL above."
+                    />
+                  </label>
+                  <small>
+                    Saved with manual provenance. Verify the page and date.
+                  </small>
+                </details>
+              )}
               <small>
                 {direct
                   ? "Enter the exact page to compare its HTML text over time. Prices loaded with JavaScript may be missing."
@@ -272,7 +312,9 @@ export function Research({
               : channel === "upload"
                 ? "Import notes"
                 : direct
-                  ? "Check page"
+                  ? excerpt.trim()
+                    ? "Save excerpt"
+                    : "Check page"
                   : "Run search"}
             <ArrowRight />
           </button>
@@ -315,7 +357,7 @@ export function Research({
                       : "once"}
                   </small>
                 </div>
-                <p>{j.target}</p>
+                <p>{displayTarget(j)}</p>
                 <small>
                   {j.message} {j.checked ? " · " + stamp(j.checked) : ""}
                   {j.due ? " · Next " + stamp(j.due) : ""}
@@ -386,7 +428,7 @@ export function Research({
                 <option value="">All sources</option>
                 {jobs.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {channels[j.channel]} · {j.target}
+                    {channels[j.channel]} · {displayTarget(j)}
                   </option>
                 ))}
               </select>

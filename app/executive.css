@@ -1,0 +1,157 @@
+.executive {
+  margin: 28px 0 16px;
+  --notes: #207961;
+  --leads: #8787bf;
+  --pages: #fa865d;
+}
+.dark .executive {
+  --notes: #6dc6a5;
+  --leads: #b2a9ec;
+}
+.executive .line,
+.executive .actions {
+  flex-wrap: wrap;
+}
+.week-heading .eyebrow {
+  margin-bottom: 5px;
+}
+.week-heading select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  background: var(--paper);
+}
+.week-heading .actions {
+  min-width: 0;
+}
+.week-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.week-grid section + section {
+  margin: 0;
+}
+.legend,
+.week-plot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.legend {
+  margin: 15px 0 28px;
+}
+.legend small {
+  display: block;
+}
+.legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+.executive .notes {
+  background: var(--notes);
+}
+.executive .pages {
+  background: var(--pages);
+}
+.executive .leads {
+  background: var(--leads);
+}
+.week-plot {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  background: repeating-linear-gradient(
+      to top,
+      transparent 0 34px,
+      var(--soft) 34px 35px
+    )
+    0 0 /100% 105px no-repeat;
+}
+.stack {
+  height: 105px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--edge);
+}
+.stack small {
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.stack i {
+  width: min(33px, 80%);
+  flex: none;
+}
+.stack i:first-of-type {
+  border-radius: 5px 5px 0 0;
+}
+.focus {
+  background: #172f29;
+  color: #fbfbf4;
+  border-color: #172f29;
+  --muted: #c7d8d0;
+  --hot: #ff9874;
+  --soft: #324942;
+  --edge: #3d534e;
+}
+.focus h3 {
+  font-size: clamp(19px, 1.6vw, 24px);
+  line-height: 1.27;
+  margin: 12px 0;
+}
+.topic-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--edge);
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.week-grid button {
+  color: var(--hot);
+  padding: 8px 0;
+  margin-top: 12px;
+}
+.week-grid p {
+  margin-bottom: 2px;
+}
+.health {
+  margin: 16px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (max-width: 1040px) {
+  .week-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 500px) {
+  .week-heading button {
+    padding-inline: 0;
+  }
+  .legend small,
+  .week-plot small {
+    font-size: 11px;
+  }
+  .legend strong {
+    font-size: 27px;
+  }
+  .week-heading select {
+    width: 100%;
+  }
+  .week-heading .actions {
+    width: 100%;
+  }
+  .week-heading button.cta {
+    width: 100%;
+  }
+}

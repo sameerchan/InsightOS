@@ -9,7 +9,37 @@ export type Space = {
   rivals: Rival[];
   trial: boolean;
   stages: string[];
+  experiments?: Experiment[];
 };
+export type Experiment = {
+  id: string;
+  version: number;
+  theme: string;
+  brief: number;
+  notes: number;
+  negative: number;
+  metric: string;
+  hypothesis: string;
+  owner: string;
+  review: string;
+  baseline: number;
+  target: number;
+  started?: number;
+  outcome?: {
+    date: number;
+    result?: number;
+    decision: "Adopt" | "Iterate" | "Stop";
+    reason: string;
+  };
+};
+export function metTarget(test: Experiment, result: number) {
+  return test.target > test.baseline
+    ? result >= test.target
+    : result <= test.target;
+}
+export function stage(test: Experiment) {
+  return test.outcome?.decision ?? (test.started ? "Testing" : "Planned");
+}
 export type User = { id: string; name: string; email: string };
 export type Session = { user: User; spaces: Space[]; active: string };
 export const ideas = [

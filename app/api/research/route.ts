@@ -1,9 +1,16 @@
 import { session, db } from "../../store";
 import { enqueue, feed, transaction, persist } from "../../../research/storage";
-import { channels, safeURL, type Channel } from "../../../research/types";
+import {
+  channels,
+  safeURL,
+  automatedChannels,
+  type Channel,
+} from "../../../research/types";
+import { controlAutopilot } from "../../../research/autopilot";
 import { parseFile } from "../../../connectors/uploads";
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { allow, boundedJSON, validOrigin } from "../../../runtime/guard";
 
 async function access(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("space");
@@ -16,13 +23,20 @@ export async function GET(req: NextRequest) {
   const s = await access(req);
   if (!s) return fail("Workspace unavailable.", 403);
   if (req.nextUrl.searchParams.has("export")) {
-    const rows = db()
-      .prepare(
-        "SELECT e.*,j.channel,j.target FROM evidence e JOIN research_jobs j ON j.id=e.job WHERE j.space=? ORDER BY e.id DESC",
-      )
-      .all(s.id);
-    return Response.json(rows, {
+    const store=db();
+    const owner=store.prepare("SELECT owner FROM spaces WHERE id=?").get(s.id)?.owner;
+    if(!owner||!allow(store,"export:"+owner,10,300000))return fail("Export temporarily unavailable.",429);
+    let cursor=Number.MAX_SAFE_INTEGER,started=false;
+    const encoder=new TextEncoder();
+    const stream=new ReadableStream<Uint8Array>({pull(controller){
+      const rows=store.prepare("SELECT e.*,j.channel,j.target FROM evidence e JOIN research_jobs j ON j.id=e.job WHERE j.space=? AND e.id<? ORDER BY e.id DESC LIMIT 100").all(s.id,cursor);
+      if(!rows.length){controller.enqueue(encoder.encode(started?"]":"[]"));controller.close();return;}
+      controller.enqueue(encoder.encode((started?",":"[")+rows.map(row=>JSON.stringify(row)).join(",")));
+      cursor=Number(rows.at(-1)!.id);started=true;
+    }});
+    return new Response(stream, {
       headers: {
+        "Content-Type":"application/json; charset=utf-8",
         "Content-Disposition": 'attachment; filename="insight-evidence.json"',
         "Cache-Control": "no-store",
       },
@@ -33,6 +47,17 @@ export async function GET(req: NextRequest) {
   });
 }
 const change = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("autopilot"),
+    action: z.enum(["start", "pause", "now", "dismiss", "restore"]),
+    candidate: z.string().max(2000).optional(),
+  }),
+  z.object({
+    op: z.literal("snapshot"),
+    channel: z.enum(["site", "pricing", "features"]),
+    target: z.string().trim().min(1).max(500),
+    body: z.string().trim().min(35).max(24000),
+  }),
   z.object({
     op: z.literal("add"),
     channel: z.enum(Object.keys(channels) as [Channel, ...Channel[]]),
@@ -50,24 +75,23 @@ const change = z.discriminatedUnion("op", [
   }),
 ]);
 export async function POST(req: NextRequest) {
-  if (
-    req.headers.get("origin") !== "http://" + req.headers.get("host") &&
-    req.headers.get("origin") !== "https://" + req.headers.get("host")
-  )
+  if (!validOrigin(req.headers))
     return fail("Request origin mismatch.", 403);
   const s = await access(req);
   if (!s) return fail("Workspace unavailable.", 403);
-  if (
-    !req.headers.get("content-type")?.startsWith("application/json") ||
-    Number(req.headers.get("content-length") || 0) > 1100000
-  )
-    return fail("Send JSON under 1 MB.");
-  const parsed = change.safeParse(await req.json().catch(() => null));
+  const owner=db().prepare("SELECT owner FROM spaces WHERE id=?").get(s.id)?.owner;
+  if(!owner)return fail("Workspace unavailable.",403);
+  if(!allow(db(),"research-write:"+owner,80,300000))return fail("Too many changes. Try again shortly.",429);
+  const parsed = change.safeParse(await boundedJSON(req,1100000).catch(() => null));
   if (!parsed.success) return fail("Check the source details and try again.");
   const d = parsed.data,
     store = db();
   try {
-    if (d.op === "add") {
+    if (d.op === "autopilot") {
+      controlAutopilot(store, s.id, d.action, d.candidate);
+    } else if (d.op === "add") {
+      if (automatedChannels.includes(d.channel))
+        return fail("This source is managed by Autopilot.");
       if (d.channel === "upload") return fail("Select a file to import.");
       const page = ["site", "pricing", "features"].includes(d.channel);
       if (
@@ -76,19 +100,75 @@ export async function POST(req: NextRequest) {
       )
         return fail("Use a short search phrase without leading dashes.");
       const target = page ? safeURL(d.target).href : d.target;
-      const active = store
-        .prepare(
-          "SELECT COUNT(*) n FROM research_jobs WHERE space=? AND channel!='upload'",
-        )
-        .get(s.id);
-      if (Number(active?.n) >= 50)
+      const saved=transaction(store,()=>{
+        if(!store.prepare("SELECT 1 FROM spaces WHERE id=? AND owner=?").get(s.id,owner))return false;
+        const n=Number(store.prepare("SELECT count(*) n FROM research_jobs WHERE space=? AND channel!='upload'").get(s.id)?.n);
+        const exists=store.prepare("SELECT 1 FROM research_jobs WHERE space=? AND channel=? AND target=?").get(s.id,d.channel,target);
+        if(!exists&&n>=50)return false;
+        enqueue(store,s.id,d.channel,target,d.days*86400000);
+        return true;
+      });
+      if (!saved)
         return fail(
           "Remove a source before adding more. Limit 50 per workspace.",
         );
-      enqueue(store, s.id, d.channel, target, d.days * 86400000);
+    } else if (d.op === "snapshot") {
+      const target = safeURL(d.target).href;
+      const saved = transaction(store, () => {
+        if(!store.prepare("SELECT 1 FROM spaces WHERE id=? AND owner=?").get(s.id,owner))return false;
+        const previous = store
+          .prepare(
+            "SELECT * FROM research_jobs WHERE space=? AND channel=? AND target=?",
+          )
+          .get(s.id, d.channel, target);
+        if (previous?.status === "running") return false;
+        if (
+          !previous &&
+          Number(
+            store
+              .prepare(
+                "SELECT COUNT(*) n FROM research_jobs WHERE space=? AND channel!='upload'",
+              )
+              .get(s.id)?.n,
+          ) >= 50
+        )
+          return false;
+        const job = enqueue(
+          store,
+          s.id,
+          d.channel,
+          target,
+          Number(previous?.interval ?? 0),
+        );
+        persist(store, job, [
+          {
+            url: target,
+            title: new URL(target).hostname,
+            body: d.body,
+            source: "User-provided public page excerpt",
+          },
+        ]);
+        store
+          .prepare(
+            "UPDATE research_jobs SET status='done',checked=?,due=?,message='Manual page excerpt saved' WHERE id=?",
+          )
+          .run(
+            Date.now(),
+            job.interval ? Date.now() + job.interval : 0,
+            job.id,
+          );
+        return true;
+      });
+      if (!saved)
+        return fail(
+          "Source is running or the workspace source limit was reached.",
+          409,
+        );
     } else if (d.op === "import") {
       const rows = parseFile(d.name, d.body);
       transaction(store, () => {
+        if(!store.prepare("SELECT 1 FROM spaces WHERE id=? AND owner=?").get(s.id,owner))throw Error("Workspace unavailable.");
+        if(!store.prepare("SELECT 1 FROM research_jobs WHERE space=? AND channel='upload' AND target=?").get(s.id,d.name)&&Number(store.prepare("SELECT count(*) n FROM research_jobs WHERE space=? AND channel='upload'").get(s.id)?.n)>=100)throw Error("Import limit reached. Remove an old import first.");
         const job = enqueue(store, s.id, "upload", d.name);
         const added = persist(store, job, rows);
         store

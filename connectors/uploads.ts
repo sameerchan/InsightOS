@@ -41,12 +41,16 @@ export function parseFile(name: string, text: string): Observation[] {
     const body = row.text?.trim();
     if (!body || body.length > 24000)
       throw Error("Check the text column in row " + (i + 2) + ".");
+    const ratingText=(row.rating||row.stars||"").trim();
+    const rating=ratingText?Number(ratingText):undefined;
+    if(rating!==undefined&&(!Number.isFinite(rating)||rating<1||rating>5))throw Error("Rating must be between 1 and 5 in row "+(i+2)+".");
     return {
       body,
       title: row.title || source + " · row " + (i + 2),
       source: (row.source || source).slice(0, 120),
       url: row.url ? safeURL(row.url).href : "",
       published: (row.date || "").slice(0, 60),
+      rating,
     };
   });
 }

@@ -1,0 +1,116 @@
+.opportunities .board-heading {
+  margin: 30px 0 4px;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 12px;
+}
+.board,
+.paired {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+.paired {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.paired input {
+  min-width: 0;
+}
+.experiment-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.experiment-form p {
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+.experiment-form small {
+  display: block;
+  margin-bottom: 14px;
+}
+.opportunities .lane {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 24px 0 14px;
+}
+.lane span,
+.phase {
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: var(--soft);
+  font-size: 13px;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+.phase[data-running="true"] {
+  background: #d8e9dd;
+  color: #204330;
+}
+.test-card h3 {
+  margin-top: 20px;
+  font-size: 22px;
+}
+.test-card p {
+  white-space: pre-wrap;
+}
+.test-card small svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: text-bottom;
+}
+.test-card .actions {
+  margin: 14px 0 8px;
+  gap: 6px;
+}
+.opportunities .sources {
+  margin: 13px 0 17px;
+}
+.opportunities .sources > summary {
+  color: var(--hot);
+}
+.measure {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 0 0 16px;
+  background: var(--bg);
+}
+.measure dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
+  gap: 8px;
+}
+.measure dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.measure dd {
+  font-size: clamp(19px, 2vw, 26px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.measure small {
+  display: block;
+  margin-top: 12px;
+}
+@media (max-width: 1030px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+@media (max-width: 460px) {
+  .paired {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .measure {
+    padding: 12px;
+  }
+  .measure dt {
+    font-size: 12px;
+  }
+}

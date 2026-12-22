@@ -1,0 +1,11 @@
+node_modules
+docs/portfolio/
+.next
+.data
+.git
+.env*
+test-results
+playwright-report
+*.tsbuildinfo
+*.log
+*.csv
